@@ -95,7 +95,7 @@ Pulse2BP is released under the [MIT License](LICENSE).
 
 ---
 
-## 📄 **References** (Optional but encouraged)
+## 📄 **References**
 
 - [UCI Cuff-Less Blood Pressure Estimation dataset](https://archive.ics.uci.edu/dataset/340/cuff+less+blood+pressure+estimation)
 - [Challenge project overview](docs/Challenge-Project-Overview.md)
@@ -103,6 +103,6 @@ Pulse2BP is released under the [MIT License](LICENSE).
 
 ---
 
-## 🙏 **Acknowledgements** (Optional but encouraged)
+## 🙏 **Acknowledgements**
 
 Thanks to the Microsoft challenge team and the Break Through Tech AI Studio coaches for supporting this project.
