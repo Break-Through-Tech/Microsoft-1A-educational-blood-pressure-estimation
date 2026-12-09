@@ -1,5 +1,5 @@
 
-export function drawWaveform(canvas, waveform) {
+export function drawWaveform(canvas, waveform, sampleRate = 25) {
   const context = canvas.getContext("2d");
   const { width, height } = canvas;
   const center = height / 2;
@@ -12,7 +12,7 @@ export function drawWaveform(canvas, waveform) {
   context.stroke();
 
   // Show about seven seconds at the end of the rolling signal.
-  const visible = waveform.slice(-175);
+  const visible = waveform.slice(-7 * sampleRate);
   if (visible.length < 2) return;
   const peak = Math.max(...visible.map(Math.abs));
   if (!peak) return;

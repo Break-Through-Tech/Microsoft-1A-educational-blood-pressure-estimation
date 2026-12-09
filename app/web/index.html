@@ -15,9 +15,17 @@
       <legend>Capture mode</legend>
       <label><input type="radio" name="mode" value="face" checked> Face</label>
       <label><input type="radio" name="mode" value="finger"> Finger</label>
+      <label><input type="radio" name="mode" value="ppg"> PPG file</label>
     </fieldset>
     <p id="face-instructions">Use your laptop webcam or selfie camera in steady room light. FacePhys extracts your pulse on this device. Selecting Open camera gives permission to process your face locally for this scan.</p>
     <p id="finger-instructions" hidden>Rest one fingertip lightly over the rear lens and flash for 30 seconds to get an experimental blood pressure estimate.</p>
+    <fieldset id="ppg-inputs" hidden>
+      <label for="ppg-file">PPG waveform (CSV)</label>
+      <input id="ppg-file" type="file" accept=".csv,text/csv" aria-describedby="ppg-instructions">
+      <label for="ppg-rate">Samples per second (Hz)</label>
+      <input id="ppg-rate" type="number" value="125" min="25" max="1000" step="1" inputmode="numeric">
+      <p id="ppg-instructions">Use one reading per row at a steady sample rate. If the CSV has multiple columns, name the pulse column PPG. The model uses the first 30 seconds.</p>
+    </fieldset>
     <div class="actions">
       <button id="start" type="button">Open camera</button>
       <button id="cancel" type="button" hidden>Cancel</button>
@@ -46,7 +54,7 @@
     </section>
     <footer>
       <p id="capture-privacy">Face video stays on your device. FacePhys and Face BP run in your browser.</p>
-      <p>Research demo. Camera estimates have not been validated for medical use.</p>
+      <p>Research demo. Estimates are for educational use.</p>
     </footer>
   </main>
 </body>

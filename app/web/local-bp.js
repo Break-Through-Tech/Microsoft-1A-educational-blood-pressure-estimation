@@ -1,5 +1,5 @@
 
-export function estimateFacePressure(samples, signal) {
+export function estimateLocalPressure(samples, signal, sampleRate) {
   return new Promise((resolve, reject) => {
     const worker = new Worker("/local-bp/worker.js");
     const timeout = setTimeout(() => finish(new Error("Model loading took too long. Please retry.")), 180000);
@@ -15,6 +15,6 @@ export function estimateFacePressure(samples, signal) {
     if (signal.aborted) return cancel();
     worker.onmessage = ({ data }) => finish(data.error ? new Error(data.error) : null, data.result);
     worker.onerror = () => finish(new Error("The local BP model could not load. Please retry."));
-    worker.postMessage({ samples });
+    worker.postMessage({ samples, sampleRate });
   });
 }

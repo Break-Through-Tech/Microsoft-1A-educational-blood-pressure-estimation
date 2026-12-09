@@ -58,7 +58,9 @@ legend {
   font-weight: 650;
 }
 
-fieldset label {
+#modes { flex-wrap: wrap; }
+
+#modes label {
   flex: 1;
   display: flex;
   align-items: center;
@@ -69,7 +71,7 @@ fieldset label {
   cursor: pointer;
 }
 
-fieldset label:has(:checked) {
+#modes label:has(:checked) {
   background: #e8f4ee;
   border-color: #579385;
 }
@@ -77,6 +79,18 @@ fieldset label:has(:checked) {
 fieldset:disabled { opacity: .65; }
 fieldset:disabled label { cursor: default; }
 input[type="radio"] { accent-color: #07594a; }
+
+#ppg-inputs {
+  display: grid;
+  gap: .45rem;
+  min-width: 0;
+  margin-bottom: 1rem;
+}
+
+#ppg-inputs label { margin-top: .35rem; font-size: .85rem; font-weight: 650; }
+#ppg-inputs input { min-width: 0; max-width: 100%; color: inherit; font: inherit; }
+#ppg-rate { width: 8rem; padding: .5rem; border: 1px solid #a5bcb4; border-radius: .45rem; }
+#ppg-instructions { margin: .3rem 0 0; color: #50655d; font-size: .85rem; }
 
 .actions { display: flex; gap: .5rem; }
 button:disabled { opacity: .7; cursor: default; }

@@ -5,7 +5,8 @@ import { createFaceOverlay } from "./face-overlay.js";
 import { waitForFaceReady } from "./face-preview.js";
 import { prepareFaceSession } from "./face-session.js";
 import { captureFinger, estimatePressure, fingerCamera } from "./finger.js";
-import { estimateFacePressure } from "./local-bp.js";
+import { estimateLocalPressure } from "./local-bp.js";
+import { readPpgWindow } from "./ppg-file.js";
 import { drawWaveform } from "./pulse-chart.js";
 
 const video = document.querySelector("#camera");
@@ -14,6 +15,9 @@ const drawFace = createFaceOverlay(document.querySelector("#sample-areas"));
 const modes = document.querySelector("#modes");
 const faceInstructions = document.querySelector("#face-instructions");
 const fingerInstructions = document.querySelector("#finger-instructions");
+const ppgInputs = document.querySelector("#ppg-inputs");
+const ppgFile = document.querySelector("#ppg-file");
+const ppgRate = document.querySelector("#ppg-rate");
 const button = document.querySelector("#start");
 const cancelButton = document.querySelector("#cancel");
 const progress = document.querySelector("#progress");
@@ -27,12 +31,13 @@ const pressureButton = document.querySelector("#estimate-face");
 const pressureStatus = document.querySelector("#face-pressure-status");
 const pressureReading = document.querySelector("#face-pressure-reading");
 const duration = 30;
+const maxFileBytes = 8 * 1024 * 1024;
 let pressureSamples;
 let pressureRequest;
 let active;
 
-function faceSelected() {
-  return modes.querySelector(":checked").value === "face";
+function selectedMode() {
+  return modes.querySelector(":checked").value;
 }
 
 function clearResult() {
@@ -48,17 +53,25 @@ function clearResult() {
 }
 
 function showMode() {
-  const face = faceSelected();
-  faceInstructions.hidden = !face;
-  fingerInstructions.hidden = face;
-  button.textContent = face ? "Open camera" : "Start finger capture";
-  privacy.textContent = face
-    ? "Face video and pulse data stay on your device. FacePhys and BP run in your browser."
-    : "Only brightness samples and timestamps go to the demo server. Camera video stays on your phone.";
+  const mode = selectedMode();
+  faceInstructions.hidden = mode !== "face";
+  fingerInstructions.hidden = mode !== "finger";
+  ppgInputs.hidden = mode !== "ppg";
+  if (mode === "ppg") {
+    button.textContent = "Estimate blood pressure";
+    privacy.textContent = "Your CSV and pulse data stay on this device. The first estimate may take a minute to load the model.";
+  } else if (mode === "face") {
+    button.textContent = "Open camera";
+    privacy.textContent = "Face video and pulse data stay on your device. FacePhys and BP run in your browser.";
+  } else {
+    button.textContent = "Start finger capture";
+    privacy.textContent = "Only brightness samples and timestamps go to the demo server. Camera video stays on your phone.";
+  }
 }
 
 function resetControls() {
   modes.disabled = false;
+  ppgInputs.disabled = false;
   button.disabled = false;
   cancelButton.hidden = true;
   progress.hidden = true;
@@ -102,7 +115,7 @@ function setFaceSetup(run, state, frame, measure) {
 }
 
 async function start() {
-  const run = { controller: new AbortController(), face: faceSelected() };
+  const run = { controller: new AbortController(), face: selectedMode() === "face" };
   const { signal } = run.controller;
   active = run;
   clearResult();
@@ -179,6 +192,46 @@ async function start() {
   }
 }
 
+async function estimateFromFile() {
+  clearResult();
+  const file = ppgFile.files[0];
+  if (!file || file.size > maxFileBytes) {
+    status.textContent = file ? "Choose a CSV file under 8 MB." : "Choose a PPG waveform CSV first.";
+    return;
+  }
+  const sampleRate = ppgRate.valueAsNumber;
+  const run = { controller: new AbortController() };
+  const { signal } = run.controller;
+  active = run;
+  modes.disabled = true;
+  ppgInputs.disabled = true;
+  button.disabled = true;
+  cancelButton.hidden = false;
+  status.textContent = "Reading the CSV…";
+
+  try {
+    const contents = await file.text();
+    signal.throwIfAborted();
+    const samples = readPpgWindow(contents, sampleRate);
+    const visible = samples.slice(-7 * sampleRate);
+    const center = (Math.min(...visible) + Math.max(...visible)) / 2;
+    drawWaveform(canvas, visible.map(value => value - center), sampleRate);
+    chart.hidden = false;
+    status.textContent = "Estimating blood pressure…";
+    const { sbp, dbp } = await estimateLocalPressure(samples, signal, sampleRate);
+    signal.throwIfAborted();
+    status.textContent = "Experimental systolic / diastolic estimate";
+    showReading(`${sbp} / ${dbp} mmHg`, "Estimated blood pressure from PPG file");
+  } catch (error) {
+    if (active === run) status.textContent = error.message;
+  } finally {
+    if (active === run) {
+      active = undefined;
+      resetControls();
+    }
+  }
+}
+
 function cameraError(error, face) {
   if (error.name === "NotAllowedError") return "Allow camera access for this site, then try again.";
   if (error.name === "NotFoundError" || error.name === "OverconstrainedError") {
@@ -211,7 +264,8 @@ button.addEventListener("click", () => {
     button.disabled = true;
     measure();
   } else if (!active) {
-    void start();
+    if (selectedMode() === "ppg") void estimateFromFile();
+    else void start();
   }
 });
 pressureButton.addEventListener("click", async () => {
@@ -221,7 +275,7 @@ pressureButton.addEventListener("click", async () => {
   pressureButton.disabled = true;
   pressureStatus.textContent = "Estimating blood pressure…";
   try {
-    const { sbp, dbp } = await estimateFacePressure(pressureSamples, request.signal);
+    const { sbp, dbp } = await estimateLocalPressure(pressureSamples, request.signal);
     if (pressureRequest !== request) return;
     pressureReading.textContent = `${sbp} / ${dbp} mmHg`;
     pressureStatus.textContent = "Experimental systolic / diastolic estimate";
@@ -237,6 +291,13 @@ pressureButton.addEventListener("click", async () => {
     }
   }
 });
+for (const input of [ppgFile, ppgRate]) {
+  input.addEventListener("change", () => {
+    if (active) return;
+    clearResult();
+    status.textContent = "";
+  });
+}
 cancelButton.addEventListener("click", cancel);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) cancel();

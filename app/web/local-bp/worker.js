@@ -20,8 +20,11 @@ self.onmessage = async ({ data }) => {
   try {
     setup ??= initialize();
     const runtime = await setup;
-    runtime.globals.set("samples_json", JSON.stringify(data.samples));
-    const result = runtime.runPython("local_pressure(json.loads(samples_json), exported)");
+    runtime.globals.set("request_json", JSON.stringify(data));
+    const result = runtime.runPython(`
+request = json.loads(request_json)
+local_pressure(request["samples"], exported, request.get("sampleRate"))
+`);
     self.postMessage({ result: JSON.parse(result) });
   } catch (error) {
     self.postMessage({ error: error.message });

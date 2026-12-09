@@ -15,6 +15,12 @@ Open the published link in Chrome or another current browser.
   switch on. Cover both with one finger for 30 seconds. This mode sends brightness
   samples and timestamps to the demo server for an experimental XGBoost blood
   pressure estimate.
+- **PPG file** reads a CSV on your device. Use one numeric reading per row or a
+  column named `PPG` in a CSV with headers. Enter the recording's sample rate
+  and choose **Estimate blood pressure**. Use at least 30 seconds of evenly
+  spaced readings, such as 3,750 rows at 125 Hz. The model uses the first 30
+  seconds and resamples them to 125 Hz if needed. Use the original PPG values
+  from the recorder, since the model uses signal levels as well as shape.
 
 Face tracking uses MediaPipe in the browser. The first visit downloads about
 10 MB of tracker files and the browser can cache them for repeat visits.

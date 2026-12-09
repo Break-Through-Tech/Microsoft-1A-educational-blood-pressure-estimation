@@ -23,15 +23,17 @@ async function until(ready) {
   assert.fail("The capture did not reach the expected state");
 }
 
-test("FacePhys and face BP stay local while finger capture calls the server", async () => {
+test("Face and PPG files stay local while finger capture calls the server", async () => {
   const ids = [
     "camera", "preview", "sample-areas", "modes", "face-instructions", "finger-instructions",
     "face-pressure", "estimate-face", "face-pressure-status", "face-pressure-reading",
     "start", "cancel", "progress", "status", "reading", "pulse-chart", "capture-privacy",
+    "ppg-inputs", "ppg-file", "ppg-rate",
   ];
   const ui = Object.fromEntries(ids.map(id => [id, new Control()]));
   const requests = [];
   const cameraRequests = [];
+  const localRequests = [];
   let selected = "face";
   let frameCallback;
   let frameTime;
@@ -96,6 +98,7 @@ test("FacePhys and face BP stay local while finger capture calls the server", as
       queueMicrotask(() => {
         if (this.closed) return;
         if (this.path === "/local-bp/worker.js") {
+          localRequests.push(data);
           this.onmessage({ data: { result: { sbp: 112, dbp: 72 } } });
         } else if (data.type === "init") {
           this.onmessage({ data: { type: "initDone" } });
@@ -160,6 +163,28 @@ test("FacePhys and face BP stay local while finger capture calls the server", as
   assert.equal(requests[0].seconds.length, 901);
   assert.equal(requests[0].brightness.length, 901);
   assert.equal(closed, 2);
+
+  selected = "ppg";
+  ui.modes.dispatchEvent(new Event("change"));
+  assert.equal(ui["ppg-inputs"].hidden, false);
+  assert.equal(ui.reading.hidden, true);
+  assert.equal(ui.start.textContent, "Estimate blood pressure");
+  const samples = Array.from({ length: 3750 }, (_, i) => 2 + Math.sin(i / 125 * 2 * Math.PI));
+  ui["ppg-file"].files = [new File(["PPG\n" + samples.join("\n")], "recording.csv")];
+  ui["ppg-rate"].valueAsNumber = 125;
+  ui.start.click();
+  await until(() => ui.reading.textContent === "112 / 72 mmHg");
+  assert.equal(ui["pulse-chart"].hidden, false);
+  assert.deepEqual(localRequests.at(-1), { samples, sampleRate: 125 });
+  assert.equal(requests.length, 1);
+  assert.equal(cameraRequests.length, 2);
+
+  ui["ppg-file"].files = [new File(["PPG\n1\n2"], "short.csv")];
+  ui["ppg-file"].dispatchEvent(new Event("change"));
+  assert.equal(ui.reading.hidden, true);
+  ui.start.click();
+  await until(() => /needs at least/.test(ui.status.textContent));
+  assert.equal(localRequests.length, 2);
 
   async function feedFrames(seconds, firstFrame = 0) {
     for (let i = firstFrame; i <= seconds * 30; i++) {
